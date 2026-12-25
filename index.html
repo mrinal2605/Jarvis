@@ -1,0 +1,114 @@
+No problem, you can skip the download. Copy the code below and paste it straight into GitHub:
+
+1. Tap **Copy** on the code box.
+2. In your `jarvis` repository, tap **Add file → Create new file** (if it's empty, tap **creating a new file**).
+3. Name it `index.html`, paste into the big box, then tap **Commit changes** (twice if it asks).
+4. Continue with **Settings → Pages**. Don't put your API key in this code.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Jarvis</title>
+<style>
+:root{--bg:#020b16;--c:#38d9ff;--dim:#0e5f80;--text:#d8f6ff}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(circle at 50% 25%,#07304a,var(--bg) 65%);color:var(--text);font:17px/1.5 "Avenir Next",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+#core{width:min(42vh,70vw);aspect-ratio:1;flex:none;margin:12px 0;filter:drop-shadow(0 0 10px var(--c))}
+#core circle{fill:none;stroke:var(--c);transform-origin:center;animation:spin 20s linear infinite}
+#core circle:nth-child(2){animation-duration:12s;animation-direction:reverse}
+#core circle:nth-child(3){animation-duration:7s}
+#core text{fill:var(--text);font-size:22px;letter-spacing:6px;text-anchor:middle}
+.busy #core circle{animation-duration:1.5s}
+.talk #core{animation:pulse .7s ease-in-out infinite alternate}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{to{transform:scale(1.08);filter:drop-shadow(0 0 28px var(--c))}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#log{flex:1;width:100%;max-width:640px;overflow-y:auto;min-height:0}
+#log p{margin:8px 0;white-space:pre-wrap}
+#log .me{text-align:right;color:var(--c)}
+form{display:flex;gap:8px;width:100%;max-width:640px;padding:12px 0}
+input,button{font:inherit;color:var(--text);background:#04192a;border:1px solid var(--dim);border-radius:24px;padding:10px 18px}
+input{flex:1;min-width:0}
+button{border-color:var(--c)}
+#key{background:none;border:0;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<svg id="core" viewBox="0 0 200 200" aria-hidden="true">
+<circle cx="100" cy="100" r="94" stroke-width="2" stroke-dasharray="90 25 10 25"/>
+<circle cx="100" cy="100" r="80" stroke-width="8" stroke-dasharray="3 7"/>
+<circle cx="100" cy="100" r="66" stroke-width="3" stroke-dasharray="140 70"/>
+<text x="103" y="108">JARVIS</text>
+</svg>
+<div id="log" aria-live="polite"><p>Online. What do you need?</p></div>
+<form id="f">
+<input id="q" placeholder="Ask Jarvis" aria-label="Ask Jarvis" autocomplete="off">
+<button>Send</button>
+</form>
+<button id="key" type="button">Change API key</button>
+<script>
+const $=id=>document.getElementById(id);
+const history=[{role:"system",content:"You are Jarvis. Keep replies short, witty and in plain text."}];
+let key="";
+try{key=localStorage.getItem("groqKey")||""}catch(e){}
+function askKey(){
+  const p=document.createElement("p");
+  p.textContent="Paste your Groq key in the box below and tap Send. It stays on this device.";
+  $("log").append(p);
+  key="";$("q").type="password";$("q").value="";
+}
+function add(text,cls){
+  const p=document.createElement("p");
+  p.textContent=text;p.className=cls||"";
+  $("log").append(p);p.scrollIntoView();
+}
+function speak(t){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);
+  u.lang="en-GB";
+  u.onstart=()=>document.body.classList.add("talk");
+  u.onend=u.onerror=()=>document.body.classList.remove("talk");
+  speechSynthesis.speak(u);
+}
+$("key").onclick=askKey;
+if(!key)askKey();
+$("f").onsubmit=async e=>{
+  e.preventDefault();
+  const text=$("q").value.trim();
+  if(!text||document.body.classList.contains("busy"))return;
+  $("q").value="";
+  if(!key){
+    key=text;$("q").type="text";
+    try{localStorage.setItem("groqKey",key)}catch(e){}
+    add("Key saved. Ask me anything.");return;
+  }
+  speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+  add(text,"me");
+  history.push({role:"user",content:text});
+  document.body.classList.add("busy");
+  try{
+    const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{
+      method:"POST",
+      headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+      body:JSON.stringify({model:"openai/gpt-oss-20b",messages:history})
+    });
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error?.message||"Request failed ("+r.status+")");
+    const reply=d.choices[0].message.content;
+    history.push({role:"assistant",content:reply});
+    add(reply);speak(reply);
+  }catch(err){
+    history.pop();
+    add("Couldn't reach Groq: "+err.message);
+  }
+  document.body.classList.remove("busy");
+};
+</script>
+</body>
+</html>
+```
